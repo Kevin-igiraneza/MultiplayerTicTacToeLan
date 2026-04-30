@@ -11,6 +11,7 @@ public class GameBoard extends JFrame {
     private PrintWriter out;
     private JLabel statusLabel;
     private boolean gameActive = true;
+    private boolean isComputerOpponent = false;
 
     public GameBoard(String title, char myMark, char opponentMark, boolean startTurn) {
         setTitle(title);
@@ -52,6 +53,13 @@ public class GameBoard extends JFrame {
         this.out = out;
     }
 
+    public void setComputerOpponent(boolean isComputerOpponent) {
+        this.isComputerOpponent = isComputerOpponent;
+        if (isComputerOpponent && isMyTurn) {
+            makeComputerMove();
+        }
+    }
+
     // Handles the local player clicking a button
     private void handleButtonClick(int r, int c) {
         if (!gameActive || !isMyTurn || !buttons[r][c].getText().isEmpty()) {
@@ -68,6 +76,49 @@ public class GameBoard extends JFrame {
         }
 
         checkGameState();
+
+        if (isComputerOpponent && gameActive) {
+            // Delay the computer move slightly for better UX
+            new Thread(() -> {
+                try {
+                    // Add a small delay
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    e.printStackTrace();
+                }
+                SwingUtilities.invokeLater(() -> makeComputerMove());
+            }).start();
+        }
+    }
+
+    private void makeComputerMove() {
+        if (!gameActive || !isMyTurn) return;
+
+        // Simple random move logic
+        java.util.List<int[]> availableMoves = new java.util.ArrayList<>();
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                if (buttons[r][c].getText().isEmpty()) {
+                    availableMoves.add(new int[]{r, c});
+                }
+            }
+        }
+
+        if (!availableMoves.isEmpty()) {
+            int[] move = availableMoves.get(new java.util.Random().nextInt(availableMoves.size()));
+            int r = move[0];
+            int c = move[1];
+
+            buttons[r][c].setText(String.valueOf(myMark));
+            isMyTurn = false;
+            statusLabel.setText("Waiting for opponent...");
+
+            if (out != null) {
+                out.println(r + "," + c);
+            }
+
+            checkGameState();
+        }
     }
 
     // Called by ReceiverThread when the opponent makes a move over the network
@@ -76,6 +127,18 @@ public class GameBoard extends JFrame {
         isMyTurn = true;
         statusLabel.setText("Your turn (" + myMark + ")");
         checkGameState();
+
+        if (isComputerOpponent && isMyTurn && gameActive) {
+            new Thread(() -> {
+                try {
+                    // Add a small delay
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    e.printStackTrace();
+                }
+                SwingUtilities.invokeLater(() -> makeComputerMove());
+            }).start();
+        }
     }
 
     // Checks for a win or draw
@@ -106,6 +169,7 @@ public class GameBoard extends JFrame {
             if (isDraw) {
                 statusLabel.setText("Game Over! It's a Draw!");
                 gameActive = false;
+                promptPlayAgain();
             }
         }
     }
@@ -116,12 +180,59 @@ public class GameBoard extends JFrame {
 
     private void endGame(String winner) {
         gameActive = false;
-        if (winner.charAt(0) == myMark) {
-            statusLabel.setText("Game Over! You Win!");
-            JOptionPane.showMessageDialog(this, "Congratulations, You Win!");
+        if (winner != null) {
+            if (winner.charAt(0) == myMark) {
+                statusLabel.setText("Game Over! You Win!");
+                JOptionPane.showMessageDialog(this, "Congratulations, You Win!");
+            } else {
+                statusLabel.setText("Game Over! " + winner + " Wins!");
+                JOptionPane.showMessageDialog(this, "You Lose!");
+            }
+        }
+
+        promptPlayAgain();
+    }
+
+    private void promptPlayAgain() {
+        int response = JOptionPane.showConfirmDialog(this,
+                "Do you want to play again?", "Play Again?",
+                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+
+        if (response == JOptionPane.YES_OPTION) {
+            resetGame();
+            if (out != null) {
+                out.println("RESET");
+            }
         } else {
-            statusLabel.setText("Game Over! " + winner + " Wins!");
-            JOptionPane.showMessageDialog(this, "You Lose!");
+            System.exit(0);
+        }
+    }
+
+    public void resetGame() {
+        if (gameActive) return; // Don't reset if game is still running
+
+        for (int r = 0; r < 3; r++) {
+            for (int c = 0; c < 3; c++) {
+                buttons[r][c].setText("");
+            }
+        }
+        // Both games effectively swap starting conditions if you implement it 
+        // to alternate, but for simplicity, X always starts. 
+        isMyTurn = myMark == 'X'; 
+        gameActive = true;
+
+        statusLabel.setText(isMyTurn ? "Your turn (" + myMark + ")" : "Waiting for opponent...");
+
+        if (isComputerOpponent && isMyTurn) {
+            new Thread(() -> {
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    e.printStackTrace();
+                }
+                SwingUtilities.invokeLater(() -> makeComputerMove());
+            }).start();
         }
     }
 }
+

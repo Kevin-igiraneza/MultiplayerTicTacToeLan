@@ -12,6 +12,8 @@ public class TicTacToeClient {
         String serverAddress = scanner.nextLine();
         int port = 5555;
 
+        boolean isLocalhost = serverAddress.equalsIgnoreCase("localhost") || serverAddress.equals("127.0.0.1");
+
         try {
             Socket socket = new Socket(serverAddress, port);
             System.out.println("Connected to the server!");
@@ -23,9 +25,11 @@ public class TicTacToeClient {
             // Create the game board for Client (Player 2 is O, goes second)
             GameBoard board = new GameBoard("Tic-Tac-Toe - CLIENT (Player 2 - O)", 'O', 'X', false);
             board.setWriter(out); // Allow the board to send moves
+            board.setComputerOpponent(isLocalhost);
             board.setVisible(true);
 
             // MULTITHREADING USED HERE: Start a separate thread to receive messages
+
             // This ensures the GUI stays responsive while waiting.
             ReceiverThread receiver = new ReceiverThread(in, board);
             receiver.start();
